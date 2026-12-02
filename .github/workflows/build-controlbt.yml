@@ -29,7 +29,8 @@ jobs:
           exit ${PIPESTATUS[0]}
       - name: Errores de compilación
         if: failure()
-        run: grep -E "^e: |error:|What went wrong" -A3 build.log | head -80 || true
+        run: |
+          grep -E "^e: |error:|What went wrong" -A3 build.log | head -80 || true
       - name: Publicar release "controlbt-latest"
         env:
           GH_TOKEN: ${{ github.token }}
