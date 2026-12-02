@@ -20,7 +20,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Bluetooth
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Mouse
 import androidx.compose.material.icons.filled.SettingsRemote
@@ -135,19 +139,25 @@ private fun TopBar(state: HidState, tab: Int, onTab: (Int) -> Unit, onDevices: (
         Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        var menu by remember { mutableStateOf(false) }
+        Box(Modifier.weight(1f)) {
+        DeviceMenu(menu, state, onDismiss = { menu = false }, onMore = { menu = false; onDevices() })
         Row(
-            Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable { onDevices() }.padding(8.dp),
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { menu = true }.padding(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val (color, text) = when {
                 state.connected != null -> Color(0xFF4CAF50) to state.connected.name
                 state.connecting != null -> Color(0xFFFFB300) to "Conectando con ${state.connecting}…"
                 !state.registered -> Color(0xFF9E9E9E) to "Preparando…"
-                else -> Color(0xFFE57373) to "Sin conectar · toca para elegir"
+                else -> Color(0xFFE57373) to "Sin conectar · elegir"
             }
             Box(Modifier.size(10.dp).clip(CircleShape).background(color))
             Spacer(Modifier.width(8.dp))
-            Text(text, maxLines = 1, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+            Text(text, maxLines = 1, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            Icon(Icons.Filled.ArrowDropDown, null, tint = Color(0xFF8A97A6))
+        }
         }
         tabs.forEachIndexed { i, t ->
             val sel = i == tab
@@ -171,7 +181,12 @@ private fun DevicesScreen(activity: MainActivity, state: HidState, onClose: () -
     val scanning by HidManager.scanning.collectAsState()
     var bonded by remember { mutableStateOf(HidManager.bondedDevices()) }
     LaunchedEffect(state.connected, scanning) { bonded = HidManager.bondedDevices() }
-    LaunchedEffect(state.connected) { if (state.connected != null) onClose() }
+    // Se cierra sola solo cuando se conecta a un dispositivo distinto del que había al abrirla.
+    val initial = remember { state.connected?.address }
+    LaunchedEffect(state.connected) {
+        val c = state.connected
+        if (c != null && c.address != initial) onClose()
+    }
 
     Column(Modifier.fillMaxSize()) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(4.dp)) {
@@ -192,6 +207,10 @@ private fun DevicesScreen(activity: MainActivity, state: HidState, onClose: () -
                 }
                 Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(16.dp)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            "El control funciona con un dispositivo a la vez. Para cambiar, toca el nombre de arriba en la pantalla principal y elige otro: se desconecta del anterior y se conecta al nuevo.",
+                            style = MaterialTheme.typography.bodySmall, color = Color(0xFF8A97A6),
+                        )
                         Text("Primera vez (emparejar)", style = MaterialTheme.typography.titleMedium)
                         Text(
                             "1. En la TV o Chromecast abre Configuración › Controles remotos y accesorios › Vincular control remoto o accesorio.\n" +
@@ -253,5 +272,46 @@ private fun DeviceRow(d: BtDevice, state: HidState) {
             }
             if (d.bonded && !isConnected) TextButton(onClick = { HidManager.forget(d.address) }) { Text("Olvidar") }
         }
+    }
+}
+
+/** Menú rápido: tocar un dispositivo emparejado lo conecta (y suelta el anterior). */
+@Composable
+private fun DeviceMenu(expanded: Boolean, state: HidState, onDismiss: () -> Unit, onMore: () -> Unit) {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        val devices = remember(expanded, state.connected) { HidManager.bondedDevices() }
+        Text(
+            "Usar el control con:", style = MaterialTheme.typography.labelMedium, color = Color(0xFF8A97A6),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+        )
+        if (devices.isEmpty()) {
+            Text("No hay dispositivos emparejados", modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+        }
+        for (d in devices) {
+            val isConn = state.connected?.address == d.address
+            val isConnecting = !isConn && state.connecting == d.name
+            DropdownMenuItem(
+                text = {
+                    Column {
+                        Text(d.name, fontWeight = if (isConn) FontWeight.Bold else FontWeight.Normal)
+                        if (isConn || isConnecting) Text(
+                            if (isConn) "Conectado" else "Conectando…",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (isConn) Color(0xFF4CAF50) else Color(0xFFFFB300),
+                        )
+                    }
+                },
+                leadingIcon = {
+                    if (isConn) Icon(Icons.Filled.Check, null, tint = Color(0xFF4CAF50))
+                    else Icon(Icons.Filled.Bluetooth, null, tint = Color(0xFF8A97A6))
+                },
+                onClick = { if (!isConn) HidManager.connect(d.address); onDismiss() },
+            )
+        }
+        HorizontalDivider()
+        if (state.connected != null) {
+            DropdownMenuItem(text = { Text("Desconectar de ${state.connected.name}") }, onClick = { HidManager.disconnect(); onDismiss() })
+        }
+        DropdownMenuItem(text = { Text("Emparejar uno nuevo / más opciones…") }, onClick = onMore)
     }
 }

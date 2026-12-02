@@ -145,6 +145,12 @@ object HidManager {
             Log.i(TAG, "conn ${device.address} state=$state")
             when (state) {
                 BluetoothProfile.STATE_CONNECTED -> {
+                    val wanted = pendingSwitch
+                    if (wanted != null && wanted != device.address) {
+                        // El dispositivo anterior se volvió a conectar solo mientras cambiábamos: lo soltamos.
+                        hid?.disconnect(device)
+                        return
+                    }
                     host = device
                     saveLast(device.address)
                     update { it.copy(connected = device.toBt(), connecting = null, message = null) }
@@ -155,9 +161,10 @@ object HidManager {
                     update {
                         it.copy(
                             connected = if (it.connected?.address == device.address) null else it.connected,
-                            connecting = null,
+                            connecting = if (pendingSwitch != null) it.connecting else null,
                         )
                     }
+                    if (pendingSwitch != null && pendingSwitch != device.address) main.post { finishSwitch() }
                 }
             }
         }
@@ -189,25 +196,55 @@ object HidManager {
         )
     } catch (e: SecurityException) { emptyList() }
 
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+    @Volatile private var pendingSwitch: String? = null
+
+    private fun connectedHosts(): List<BluetoothDevice> = try {
+        (hid?.connectedDevices.orEmpty() + listOfNotNull(host)).distinctBy { it.address }
+    } catch (_: Exception) { listOfNotNull(host) }
+
+    /** Conecta con un dispositivo. Si hay otro conectado, primero lo desconecta (el modo HID solo admite uno a la vez). */
     fun connect(address: String) {
         val a = adapter ?: return
         val h = hid ?: run { update { it.copy(message = "El modo control todavía no está listo") }; return }
         val dev = a.getRemoteDevice(address)
-        host?.let { if (it.address != address) h.disconnect(it) }
         stopScan()
         if (dev.bondState != BluetoothDevice.BOND_BONDED) {
+            connectedHosts().forEach { h.disconnect(it) }
             pendingBondConnect = address
             update { it.copy(connecting = dev.safeName(), message = "Acepta el emparejamiento en la TV y en el teléfono") }
             dev.createBond()
             return
         }
-        update { it.copy(connecting = dev.safeName()) }
-        if (!h.connect(dev)) update { it.copy(connecting = null, message = "No se pudo conectar con ${dev.safeName()}") }
+        val others = connectedHosts().filter { it.address != address }
+        if (connectedHosts().any { it.address == address }) return
+        update { it.copy(connecting = dev.safeName(), message = null) }
+        if (others.isNotEmpty()) {
+            pendingSwitch = address
+            others.forEach { h.disconnect(it) }
+            // Por si el aviso de desconexión no llega, intentamos igual después de un rato.
+            main.postDelayed({ pendingSwitch?.let { if (it == address) finishSwitch() } }, 3000)
+            return
+        }
+        doConnect(dev)
+    }
+
+    private fun finishSwitch() {
+        val addr = pendingSwitch ?: return
+        pendingSwitch = null
+        val dev = adapter?.getRemoteDevice(addr) ?: return
+        main.postDelayed({ doConnect(dev) }, 400)
+    }
+
+    private fun doConnect(dev: BluetoothDevice) {
+        val h = hid ?: return
+        if (!h.connect(dev)) update { it.copy(connecting = null, message = "No se pudo conectar con ${dev.safeName()}. Revisa que esté encendido y cerca.") }
     }
 
     fun disconnect() {
         val h = hid ?: return
-        host?.let { h.disconnect(it) }
+        pendingSwitch = null
+        connectedHosts().forEach { h.disconnect(it) }
     }
 
     fun forget(address: String) {

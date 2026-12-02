@@ -106,6 +106,7 @@ fun Joystick(modifier: Modifier, vibrate: Boolean = false, onMove: (Float, Float
             .clip(CircleShape)
             .background(Idle)
             .pointerInput(Unit) {
+                var lastZone = Int.MIN_VALUE
                 fun apply(p: Offset) {
                     val r = min(this.size.width, this.size.height) / 2f
                     val c = Offset(this.size.width / 2f, this.size.height / 2f)
@@ -113,12 +114,26 @@ fun Joystick(modifier: Modifier, vibrate: Boolean = false, onMove: (Float, Float
                     val len = hypot(d.x, d.y)
                     if (len > r) d = d * (r / len)
                     knob = d / r
+                    if (vibrate) {
+                        // Vibra al cambiar de dirección (8 sectores) o de distancia (centro / medio / borde).
+                        val mag = hypot(knob.x, knob.y)
+                        val ring = when { mag < 0.25f -> 0; mag < 0.92f -> 1; else -> 2 }
+                        var ang = Math.toDegrees(atan2(knob.x.toDouble(), -knob.y.toDouble()))
+                        if (ang < 0) ang += 360.0
+                        val sector = if (ring == 0) -1 else ((ang / 45.0).roundToInt() % 8)
+                        val zone = ring * 10 + sector
+                        if (zone != lastZone) {
+                            if (lastZone != Int.MIN_VALUE) Haptics.tap(strong = ring == 2)
+                            lastZone = zone
+                        }
+                    }
                     move(knob.x, knob.y)
                 }
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     down.consume()
                     val id = down.id
+                    lastZone = Int.MIN_VALUE
                     if (vibrate) Haptics.tap(strong = false)
                     apply(down.position)
                     while (true) {
