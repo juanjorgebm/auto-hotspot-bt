@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Mouse
 import androidx.compose.material.icons.filled.SettingsRemote
 import androidx.compose.material.icons.filled.SportsEsports
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -63,6 +64,7 @@ private val tabs = listOf(
     Tab("Teclado", Icons.Filled.Keyboard),
     Tab("Mouse", Icons.Filled.Mouse),
     Tab("Gamepad", Icons.Filled.SportsEsports),
+    Tab("Ajustes", Icons.Filled.Tune),
 )
 
 @Composable
@@ -71,6 +73,11 @@ fun App(activity: MainActivity) {
     val granted by activity.permissionsGranted
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var showDevices by rememberSaveable { mutableStateOf(false) }
+
+    val updates = remember { UpdateUi() }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    LaunchedEffect(Unit) { updates.check(scope, silent = true) }
+    UpdateDialog(updates)
 
     LaunchedEffect(tab, showDevices) { activity.setLandscape(tab == 3 && !showDevices) }
     // La primera vez sin dispositivo conectado, abrimos la pantalla de conexión.
@@ -95,7 +102,8 @@ fun App(activity: MainActivity) {
                             0 -> TvScreen()
                             1 -> KeyboardScreen()
                             2 -> MouseScreen()
-                            else -> GamepadScreen()
+                            3 -> GamepadScreen()
+                            else -> SettingsScreen(updates)
                         }
                     }
                 }
@@ -147,7 +155,7 @@ private fun TopBar(state: HidState, tab: Int, onTab: (Int) -> Unit, onDevices: (
                 Modifier.clip(RoundedCornerShape(12.dp))
                     .background(if (sel) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else Color.Transparent)
                     .clickable { onTab(i) }
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Icon(t.icon, t.title, tint = if (sel) MaterialTheme.colorScheme.primary else Color(0xFF8A97A6))

@@ -16,6 +16,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.Color
 import androidx.core.content.ContextCompat
+import com.controlbt.data.Settings
 import com.controlbt.hid.HidManager
 import com.controlbt.ui.App
 
@@ -70,6 +71,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        Settings.init(this)
         checkPermissions()
         if (!permissionsGranted.value) requestPermissions()
         setContent {

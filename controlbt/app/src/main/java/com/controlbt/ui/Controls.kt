@@ -6,6 +6,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -94,18 +95,17 @@ fun HoldButton(
 
 /** Palanca analógica: entrega x, y entre -1 y 1 (y positivo = abajo). */
 @Composable
-fun Joystick(size: Dp, onMove: (Float, Float) -> Unit) {
+fun Joystick(modifier: Modifier, onMove: (Float, Float) -> Unit) {
     var knob by remember { mutableStateOf(Offset.Zero) }
     val move by rememberUpdatedState(onMove)
     Box(
-        Modifier
-            .size(size)
+        modifier
             .clip(CircleShape)
             .background(Idle)
             .pointerInput(Unit) {
-                val r = min(this.size.width, this.size.height) / 2f
-                val c = Offset(this.size.width / 2f, this.size.height / 2f)
                 fun apply(p: Offset) {
+                    val r = min(this.size.width, this.size.height) / 2f
+                    val c = Offset(this.size.width / 2f, this.size.height / 2f)
                     var d = p - c
                     val len = hypot(d.x, d.y)
                     if (len > r) d = d * (r / len)
@@ -130,7 +130,7 @@ fun Joystick(size: Dp, onMove: (Float, Float) -> Unit) {
             },
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(Modifier.size(size)) {
+        Canvas(Modifier.fillMaxSize()) {
             val r = this.size.minDimension / 2f
             drawCircle(Color(0xFF34404D), radius = r * 0.92f, style = androidx.compose.ui.graphics.drawscope.Stroke(3f))
             drawCircle(Pressed, radius = r * 0.38f, center = center + knob * (r * 0.6f))
@@ -142,17 +142,16 @@ fun Joystick(size: Dp, onMove: (Float, Float) -> Unit) {
  * Cruceta de 8 direcciones. Entrega 0 arriba, 1 arriba-derecha, 2 derecha … 7 arriba-izquierda, 8 suelta.
  */
 @Composable
-fun DPad(size: Dp, diagonals: Boolean = true, onDir: (Int) -> Unit) {
+fun DPad(modifier: Modifier, diagonals: Boolean = true, onDir: (Int) -> Unit) {
     var dir by remember { mutableIntStateOf(8) }
     val emit by rememberUpdatedState(onDir)
     val haptic = LocalHapticFeedback.current
     Box(
-        Modifier
-            .size(size)
+        modifier
             .pointerInput(diagonals) {
-                val c = Offset(this.size.width / 2f, this.size.height / 2f)
-                val dead = this.size.width * 0.12f
                 fun dirFor(p: Offset): Int {
+                    val c = Offset(this.size.width / 2f, this.size.height / 2f)
+                    val dead = this.size.width * 0.12f
                     val d = p - c
                     if (hypot(d.x, d.y) < dead) return dir
                     // ángulo 0 = arriba, sentido horario
@@ -184,7 +183,7 @@ fun DPad(size: Dp, diagonals: Boolean = true, onDir: (Int) -> Unit) {
                 }
             },
     ) {
-        Canvas(Modifier.size(size)) {
+        Canvas(Modifier.fillMaxSize()) {
             val w = this.size.width
             val arm = w / 3f
             val active = dir

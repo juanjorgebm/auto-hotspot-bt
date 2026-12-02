@@ -36,8 +36,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk controlbt.apk
+          cat > version.json <<JSON
+          {"versionCode": ${{ github.run_number }}, "versionName": "1.0.${{ github.run_number }}", "notes": "$(git log -1 --pretty=%s | tr -d '"\\')", "apk": "https://github.com/${{ github.repository }}/releases/download/controlbt-latest/controlbt.apk"}
+          JSON
+          cat version.json
           gh release delete controlbt-latest --yes --cleanup-tag || true
-          gh release create controlbt-latest controlbt.apk \
+          gh release create controlbt-latest controlbt.apk version.json \
             --target ${{ github.sha }} \
             --title "Control BT (último build)" \
             --notes "APK de Control BT compilado desde ${{ github.sha }}." \

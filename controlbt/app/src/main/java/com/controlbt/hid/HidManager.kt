@@ -14,6 +14,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
 import android.util.Log
+import com.controlbt.data.Settings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -59,6 +60,7 @@ object HidManager {
     private var host: BluetoothDevice? = null
     private var started = false
     private var pendingBondConnect: String? = null
+    @Volatile private var reRegister = false
 
     private fun update(f: (HidState) -> HidState) { _state.value = f(_state.value) }
 
@@ -110,7 +112,7 @@ object HidManager {
 
     private fun register(h: BluetoothHidDevice) {
         val sdp = BluetoothHidDeviceAppSdpSettings(
-            "Control BT",
+            Settings.profile.value.btName ?: "Control BT",
             "Control remoto, teclado, mouse y gamepad",
             "ControlBT",
             BluetoothHidDevice.SUBCLASS1_COMBO,
@@ -128,6 +130,11 @@ object HidManager {
         override fun onAppStatusChanged(pluggedDevice: BluetoothDevice?, registered: Boolean) {
             Log.i(TAG, "registered=$registered plugged=${pluggedDevice?.address}")
             update { it.copy(registered = registered, message = if (registered) null else it.message) }
+            if (!registered && reRegister) {
+                reRegister = false
+                hid?.let { register(it) }
+                return
+            }
             if (registered) {
                 val target = pluggedDevice ?: lastDevice()
                 if (target != null && host == null) connect(target.address)
@@ -259,6 +266,25 @@ object HidManager {
                     }
                 }
             }
+        }
+    }
+
+    /** Aplica el perfil de gamepad: nombre Bluetooth del teléfono (si se permite) y nombre del servicio HID. */
+    fun applyProfile() {
+        val a = adapter ?: return
+        val p = Settings.profile.value
+        try {
+            if (Settings.renameBt.value && p.btName != null) {
+                if (Settings.originalBtName == null) Settings.originalBtName = a.name
+                a.setName(p.btName)
+            } else {
+                Settings.originalBtName?.let { a.setName(it); Settings.originalBtName = null }
+            }
+        } catch (e: SecurityException) { Log.w(TAG, "setName", e) }
+        val h = hid ?: return
+        if (_state.value.registered) {
+            reRegister = true
+            try { h.unregisterApp() } catch (e: Exception) { reRegister = false }
         }
     }
 
