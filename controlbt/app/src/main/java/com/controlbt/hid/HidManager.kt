@@ -61,6 +61,7 @@ object HidManager {
     private var started = false
     private var pendingBondConnect: String? = null
     @Volatile private var reRegister = false
+    @Volatile private var connectAfterRegister: String? = null
 
     private fun update(f: (HidState) -> HidState) { _state.value = f(_state.value) }
 
@@ -136,6 +137,9 @@ object HidManager {
                 return
             }
             if (registered) {
+                val after = connectAfterRegister
+                connectAfterRegister = null
+                if (after != null) { main.postDelayed({ connect(after) }, 300); return }
                 val target = pluggedDevice ?: lastDevice()
                 if (target != null && host == null) connect(target.address)
             }
@@ -153,6 +157,7 @@ object HidManager {
                     }
                     host = device
                     saveLast(device.address)
+                    Settings.rememberMode(device.address, Settings.pcMode.value)
                     update { it.copy(connected = device.toBt(), connecting = null, message = null) }
                 }
                 BluetoothProfile.STATE_CONNECTING -> update { it.copy(connecting = device.safeName()) }
@@ -218,6 +223,17 @@ object HidManager {
         }
         val others = connectedHosts().filter { it.address != address }
         if (connectedHosts().any { it.address == address }) return
+        // Cada aparato recuerda su modo (completo o computadora). Si es otro, cambiamos el modo antes de conectar.
+        val wantPc = Settings.modeFor(address)
+        if (wantPc != null && wantPc != Settings.pcMode.value && _state.value.registered) {
+            update { it.copy(connecting = dev.safeName(), message = null) }
+            others.forEach { h.disconnect(it) }
+            Settings.setPcMode(wantPc)
+            connectAfterRegister = address
+            reRegister = true
+            try { h.unregisterApp() } catch (e: Exception) { reRegister = false; connectAfterRegister = null }
+            return
+        }
         update { it.copy(connecting = dev.safeName(), message = null) }
         if (others.isNotEmpty()) {
             pendingSwitch = address

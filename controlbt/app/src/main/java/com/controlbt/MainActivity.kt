@@ -39,13 +39,21 @@ class MainActivity : ComponentActivity() {
             Manifest.permission.BLUETOOTH_CONNECT,
             Manifest.permission.BLUETOOTH_SCAN,
             Manifest.permission.BLUETOOTH_ADVERTISE,
-        ) else arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+        ) + (if (Build.VERSION.SDK_INT >= 33) arrayOf(Manifest.permission.POST_NOTIFICATIONS) else emptyArray())
+        else arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
 
     private fun checkPermissions() {
         val connectOk = Build.VERSION.SDK_INT < 31 ||
             ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
         permissionsGranted.value = connectOk
-        if (connectOk) HidManager.start(this)
+        if (connectOk) {
+            HidManager.start(this)
+            HidService.start(this)
+        }
+    }
+
+    private val closeReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: android.content.Context, i: Intent) { finishAndRemoveTask() }
     }
 
     fun requestPermissions() = permLauncher.launch(neededPermissions())
@@ -72,6 +80,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         Settings.init(this)
+        ContextCompat.registerReceiver(
+            this, closeReceiver, android.content.IntentFilter(HidService.ACTION_CLOSE_APP), ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
         checkPermissions()
         if (!permissionsGranted.value) requestPermissions()
         setContent {
@@ -91,7 +102,8 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        try { unregisterReceiver(closeReceiver) } catch (_: Exception) {}
         super.onDestroy()
-        if (isFinishing) HidManager.release()
+        // La conexión sigue viva en HidService; se cierra desde la notificación.
     }
 }

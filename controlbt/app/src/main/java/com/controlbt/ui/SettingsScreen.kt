@@ -144,8 +144,8 @@ fun SettingsScreen(ui: UpdateUi) {
                 }
             }
             Text(
-                "Importante: al cambiar de modo, el otro aparato (tablet, TV o computadora) guarda cómo era el control antes. " +
-                    "En ese aparato ve a Bluetooth, toca \"Olvidar\" sobre este teléfono y vuelve a emparejarlo.",
+                "Cada aparato recuerda su modo: al elegirlo en el menú de arriba, la app cambia de modo sola. " +
+                    "Solo la primera vez que cambies el modo de un aparato, en ese aparato ve a Bluetooth, toca \"Olvidar\" sobre este teléfono y vuelve a emparejarlo.",
                 style = MaterialTheme.typography.bodySmall, color = Color(0xFFFFB300),
             )
         }

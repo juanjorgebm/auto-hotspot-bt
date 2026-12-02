@@ -35,6 +35,11 @@ object Settings {
     val pcMode: StateFlow<Boolean> = _pcMode.asStateFlow()
     fun setPcMode(on: Boolean) { _pcMode.value = on; prefs().edit().putBoolean("pc_mode", on).apply() }
 
+    /** Modo recordado de cada aparato (dirección Bluetooth → true si es modo computadora). */
+    fun modeFor(address: String): Boolean? =
+        if (prefs().contains("mode_$address")) prefs().getBoolean("mode_$address", false) else null
+    fun rememberMode(address: String, pc: Boolean) { prefs().edit().putBoolean("mode_$address", pc).apply() }
+
     private val _layout = MutableStateFlow(DefaultLayout.positions)
     val layout: StateFlow<Map<String, CtlPos>> = _layout.asStateFlow()
 
