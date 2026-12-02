@@ -1,0 +1,12 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- cuerpo del control -->
+    <path android:fillColor="#FF4FC3F7"
+        android:pathData="M34,40h40a12,12 0,0 1,12 12v6a12,12 0,0 1,-12 12H34a12,12 0,0 1,-12 -12v-6a12,12 0,0 1,12 -12z"/>
+    <!-- cruz -->
+    <path android:fillColor="#FF10141A" android:pathData="M34,50h4v4h4v4h-4v4h-4v-4h-4v-4h4z"/>
+    <!-- botones -->
+    <path android:fillColor="#FF10141A" android:pathData="M70,52m-3,0a3,3 0,1 0,6 0a3,3 0,1 0,-6 0"/>
+    <path android:fillColor="#FF10141A" android:pathData="M76,58m-3,0a3,3 0,1 0,6 0a3,3 0,1 0,-6 0"/>
+</vector>

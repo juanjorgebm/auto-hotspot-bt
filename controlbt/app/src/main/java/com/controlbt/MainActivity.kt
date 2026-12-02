@@ -1,0 +1,95 @@
+package com.controlbt
+
+import android.Manifest
+import android.bluetooth.BluetoothAdapter
+import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import android.view.WindowManager
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.Color
+import androidx.core.content.ContextCompat
+import com.controlbt.hid.HidManager
+import com.controlbt.ui.App
+
+class MainActivity : ComponentActivity() {
+
+    val permissionsGranted = mutableStateOf(false)
+
+    private val permLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        checkPermissions()
+    }
+
+    private val enableBt = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        HidManager.start(this)
+    }
+
+    private val discoverable = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
+
+    private fun neededPermissions(): Array<String> =
+        if (Build.VERSION.SDK_INT >= 31) arrayOf(
+            Manifest.permission.BLUETOOTH_CONNECT,
+            Manifest.permission.BLUETOOTH_SCAN,
+            Manifest.permission.BLUETOOTH_ADVERTISE,
+        ) else arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+
+    private fun checkPermissions() {
+        val connectOk = Build.VERSION.SDK_INT < 31 ||
+            ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
+        permissionsGranted.value = connectOk
+        if (connectOk) HidManager.start(this)
+    }
+
+    fun requestPermissions() = permLauncher.launch(neededPermissions())
+
+    fun requestEnableBluetooth() {
+        try { enableBt.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)) } catch (_: Exception) {}
+    }
+
+    fun makeDiscoverable() {
+        try {
+            discoverable.launch(
+                Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE)
+                    .putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, 120)
+            )
+        } catch (_: Exception) {}
+    }
+
+    fun setLandscape(landscape: Boolean) {
+        requestedOrientation = if (landscape) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        checkPermissions()
+        if (!permissionsGranted.value) requestPermissions()
+        setContent {
+            MaterialTheme(
+                colorScheme = darkColorScheme(
+                    primary = Color(0xFF4FC3F7),
+                    onPrimary = Color(0xFF00141F),
+                    background = Color(0xFF10141A),
+                    surface = Color(0xFF10141A),
+                    surfaceVariant = Color(0xFF1E252E),
+                    onSurface = Color(0xFFE6EAF0),
+                )
+            ) {
+                App(this)
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        if (isFinishing) HidManager.release()
+    }
+}
