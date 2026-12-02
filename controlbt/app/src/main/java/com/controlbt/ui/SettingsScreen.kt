@@ -126,6 +126,30 @@ fun SettingsScreen(ui: UpdateUi) {
     ) {
         Text("Configuración", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
 
+        Section("Modo del control") {
+            val pc by Settings.pcMode.collectAsState()
+            for ((value, title, desc) in listOf(
+                Triple(false, "Completo", "Control de TV, teclado, mouse y gamepad. Ideal para Chromecast, Android TV y juegos."),
+                Triple(true, "Computadora y escritorio remoto", "Solo teclado, mouse y teclas multimedia, sin gamepad. Úsalo con el Escritorio remoto de Chrome, navegadores y computadoras."),
+            )) {
+                Row(
+                    Modifier.fillMaxWidth().clickable { if (pc != value) { Settings.setPcMode(value); HidManager.applyProfile() } },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(selected = pc == value, onClick = { if (pc != value) { Settings.setPcMode(value); HidManager.applyProfile() } })
+                    Column {
+                        Text(title)
+                        Text(desc, style = MaterialTheme.typography.bodySmall, color = Color(0xFF8A97A6))
+                    }
+                }
+            }
+            Text(
+                "Importante: al cambiar de modo, el otro aparato (tablet, TV o computadora) guarda cómo era el control antes. " +
+                    "En ese aparato ve a Bluetooth, toca \"Olvidar\" sobre este teléfono y vuelve a emparejarlo.",
+                style = MaterialTheme.typography.bodySmall, color = Color(0xFFFFB300),
+            )
+        }
+
         Section("Tipo de control (gamepad)") {
             Text(
                 "Cambia los nombres de los botones y el nombre con el que la TV ve tu control.",

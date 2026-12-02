@@ -116,7 +116,7 @@ object HidManager {
             "Control remoto, teclado, mouse y gamepad",
             "ControlBT",
             BluetoothHidDevice.SUBCLASS1_COMBO,
-            HidDescriptor.DESCRIPTOR,
+            HidDescriptor.descriptor(withGamepad = !Settings.pcMode.value),
         )
         val ok = try {
             h.registerApp(sdp, null, null, callbackExecutor, hidCallback)

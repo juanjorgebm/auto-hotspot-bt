@@ -95,6 +95,21 @@ fun GamepadScreen() {
     var selected by remember { mutableStateOf<String?>(null) }
     var draft by remember { mutableStateOf(saved) }
     val density = LocalDensity.current
+    val pcMode by Settings.pcMode.collectAsState()
+    if (pcMode) {
+        androidx.compose.foundation.layout.Column(
+            Modifier.fillMaxSize().padding(24.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text("El gamepad está apagado porque elegiste el modo \"Computadora y escritorio remoto\".",
+                style = MaterialTheme.typography.titleMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            Text("Cámbialo a \"Completo\" en Ajustes y vuelve a emparejar el teléfono en el otro aparato.",
+                style = MaterialTheme.typography.bodyMedium, color = Color(0xFF8A97A6),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
+        }
+        return
+    }
 
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 4.dp)) {
         val w = constraints.maxWidth.toFloat()

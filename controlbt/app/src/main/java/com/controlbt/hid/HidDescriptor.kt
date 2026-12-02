@@ -12,7 +12,14 @@ object HidDescriptor {
 
     private fun b(vararg v: Int) = ByteArray(v.size) { v[it].toByte() }
 
-    val DESCRIPTOR: ByteArray = b(
+    /**
+     * Con gamepad: TV + teclado + mouse + gamepad.
+     * Sin gamepad (modo computadora): Chrome en Android trata todas las teclas de un aparato que
+     * también es gamepad como botones de juego, y por eso el Escritorio remoto no recibía letras.
+     */
+    fun descriptor(withGamepad: Boolean): ByteArray = if (withGamepad) BASE + GAMEPAD else BASE
+
+    private val BASE: ByteArray = b(
         // ---------- Teclado ----------
         0x05, 0x01,       // Usage Page (Generic Desktop)
         0x09, 0x06,       // Usage (Keyboard)
@@ -76,6 +83,9 @@ object HidDescriptor {
         0x81, 0x00,       //   una tecla a la vez (16 bits)
         0xC0,
 
+    )
+
+    private val GAMEPAD: ByteArray = b(
         // ---------- Gamepad ----------
         0x05, 0x01,
         0x09, 0x05,       // Usage (Gamepad)

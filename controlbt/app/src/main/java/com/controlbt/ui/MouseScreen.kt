@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -31,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import com.controlbt.hid.HidManager
+import com.controlbt.hid.KeyMap
 import kotlin.math.abs
 
 @Composable
@@ -102,7 +104,7 @@ fun MouseScreen() {
                 contentAlignment = Alignment.Center,
             ) { Text("⇕", color = Color(0xFF8A97A6)) }
         }
-        Row(Modifier.fillMaxWidth().height(72.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().height(64.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             HoldButton(Modifier.weight(2f).fillMaxHeight(), label = "Clic izq.",
                 onDown = { HidManager.mouseButton(0, true) }, onUp = { HidManager.mouseButton(0, false) })
             HoldButton(Modifier.weight(1f).fillMaxHeight(), label = "Medio",
@@ -110,11 +112,39 @@ fun MouseScreen() {
             HoldButton(Modifier.weight(2f).fillMaxHeight(), label = "Clic der.",
                 onDown = { HidManager.mouseButton(1, true) }, onUp = { HidManager.mouseButton(1, false) })
         }
-        Text("Velocidad del puntero", style = MaterialTheme.typography.labelLarge)
-        Slider(value = speed, onValueChange = { speed = it }, valueRange = 0.5f..4f)
-        Text(
-            "Para arrastrar: mantén \"Clic izq.\" con un dedo y mueve con otro en el touchpad.",
-            style = MaterialTheme.typography.bodySmall, color = Color(0xFF8A97A6),
-        )
+        QuickTyping()
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Velocidad", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(end = 8.dp))
+            Slider(value = speed, onValueChange = { speed = it }, valueRange = 0.5f..4f, modifier = Modifier.weight(1f))
+        }
+    }
+}
+
+/** Escribir mientras se usa el mouse: cada letra se envía como una tecla física. */
+@Composable
+private fun QuickTyping() {
+    var text by remember { mutableStateOf("") }
+    androidx.compose.material3.OutlinedTextField(
+        value = text,
+        onValueChange = { new ->
+            val p = text.commonPrefixWith(new).length
+            repeat(text.length - p) { HidManager.keyTap(0, KeyMap.BACKSPACE) }
+            HidManager.typeText(new.substring(p))
+            text = if (new.length > 200) "" else new
+        },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth(),
+        placeholder = { Text("Toca aquí para escribir") },
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+            imeAction = androidx.compose.ui.text.input.ImeAction.Send, autoCorrectEnabled = false,
+        ),
+        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSend = { HidManager.keyTap(0, KeyMap.ENTER); text = "" }),
+    )
+    val h = Modifier.height(44.dp)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        for ((label, key) in listOf("Esc" to KeyMap.ESC, "Tab" to KeyMap.TAB, "⌫" to KeyMap.BACKSPACE, "Enter" to KeyMap.ENTER,
+            "←" to KeyMap.LEFT, "↑" to KeyMap.UP, "↓" to KeyMap.DOWN, "→" to KeyMap.RIGHT)) {
+            HoldButton(h.weight(1f), label = label, fontSize = 13, onDown = { HidManager.keyTap(0, key) })
+        }
     }
 }

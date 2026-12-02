@@ -30,6 +30,11 @@ object Settings {
     fun setVibrate(on: Boolean) { _vibrate.value = on; prefs().edit().putBoolean("vibrate", on).apply() }
     fun setVibrateLevel(l: Int) { _vibrateLevel.value = l; prefs().edit().putInt("vibrate_level", l).apply() }
 
+    /** true = solo teclado, mouse y control multimedia (para computadoras / Escritorio remoto). */
+    private val _pcMode = MutableStateFlow(false)
+    val pcMode: StateFlow<Boolean> = _pcMode.asStateFlow()
+    fun setPcMode(on: Boolean) { _pcMode.value = on; prefs().edit().putBoolean("pc_mode", on).apply() }
+
     private val _layout = MutableStateFlow(DefaultLayout.positions)
     val layout: StateFlow<Map<String, CtlPos>> = _layout.asStateFlow()
 
@@ -40,6 +45,7 @@ object Settings {
         _renameBt.value = p.getBoolean("rename_bt", false)
         _layout.value = loadLayout(p.getString("layout", null))
         _vibrate.value = p.getBoolean("vibrate", true)
+        _pcMode.value = p.getBoolean("pc_mode", false)
         _vibrateLevel.value = p.getInt("vibrate_level", 2)
         Haptics.init(ctx)
     }
