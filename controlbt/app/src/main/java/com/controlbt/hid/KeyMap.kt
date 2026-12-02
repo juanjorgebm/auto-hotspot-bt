@@ -25,7 +25,7 @@ object KeyMap {
     const val UP = 0x52
     fun f(n: Int) = 0x3A + (n - 1)   // F1..F12
 
-    private val plain = "-=[]\;'`,./"
+    private val plain = "-=[]\\;'`,./"
     private val plainCodes = intArrayOf(0x2D, 0x2E, 0x2F, 0x30, 0x31, 0x33, 0x34, 0x35, 0x36, 0x37, 0x38)
     private val shifted = "_+{}|:\"~<>?"
     private val digitsShifted = ")!@#$%^&*("
