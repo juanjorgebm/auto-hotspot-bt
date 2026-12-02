@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -234,3 +235,55 @@ fun DPad(modifier: Modifier, diagonals: Boolean = true, vibrate: Boolean = false
         }
     }
 }
+
+/**
+ * Gatillo analógico (L2/R2): cuanto más abajo tocas o deslizas el dedo dentro del botón, más fuerte.
+ * Entrega un valor entre 0 y 1; 0 al soltar.
+ */
+@Composable
+fun AnalogTrigger(modifier: Modifier, label: String, vibrate: Boolean = true, onValue: (Float) -> Unit) {
+    var value by remember { mutableStateOf(0f) }
+    val emit by rememberUpdatedState(onValue)
+    Box(
+        modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(Idle)
+            .pointerInput(Unit) {
+                fun valueAt(y: Float) = (0.2f + 0.8f * (y / this.size.height)).coerceIn(0.2f, 1f)
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    down.consume()
+                    val id = down.id
+                    if (vibrate) Haptics.tap()
+                    value = valueAt(down.position.y); emit(value)
+                    var full = value >= 0.98f
+                    while (true) {
+                        val ev = awaitPointerEvent()
+                        val ch = ev.changes.firstOrNull { it.id == id } ?: break
+                        ch.consume()
+                        if (!ch.pressed) break
+                        val v = valueAt(ch.position.y)
+                        if (v != value) { value = v; emit(v) }
+                        val nowFull = v >= 0.98f
+                        if (vibrate && nowFull && !full) Haptics.tap(strong = false)
+                        full = nowFull
+                    }
+                    value = 0f; emit(0f)
+                    if (vibrate) Haptics.tap(strong = false)
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.matchParentSize().drawFill(value))
+        Text(
+            if (value > 0f) "$label ${(value * 100).roundToInt()}%" else label,
+            color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
+        )
+    }
+}
+
+private fun Modifier.drawFill(v: Float) = this.then(
+    Modifier.drawBehind {
+        if (v > 0f) drawRect(Pressed.copy(alpha = 0.55f), size = androidx.compose.ui.geometry.Size(size.width, size.height * v))
+    }
+)

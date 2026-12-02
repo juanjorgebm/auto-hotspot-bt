@@ -58,9 +58,8 @@ fun KeyboardScreen() {
                 repeat(text.length - p) { HidManager.keyTap(0, KeyMap.BACKSPACE) }
                 val added = new.substring(p)
                 if (mods != 0 && added.isNotEmpty()) {
-                    val first = KeyMap.forChar(added[0])
-                    if (first != null) tap(first.second, first.first)
-                    HidManager.typeText(added.substring(1))
+                    HidManager.typeText(added, mods)
+                    mods = 0
                 } else HidManager.typeText(added)
                 text = if (new.length > 300) "" else new
             },
@@ -72,11 +71,14 @@ fun KeyboardScreen() {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(selected = false, onClick = { text = "" }, label = { Text("Limpiar cuadro") })
             Text(
-                "Las letras con tilde se envían sin tilde y la ñ como n.",
+                "Para la ñ y las tildes elige la distribución del teclado en Ajustes.",
                 style = MaterialTheme.typography.bodySmall, color = Color(0xFF8A97A6),
                 modifier = Modifier.padding(top = 8.dp),
             )
         }
+
+        Text("Atajos de computadora", style = MaterialTheme.typography.labelLarge)
+        ShortcutGrid()
 
         Text("Teclas modificadoras (se aplican a la siguiente tecla)", style = MaterialTheme.typography.labelLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

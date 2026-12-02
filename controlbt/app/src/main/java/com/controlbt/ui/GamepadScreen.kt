@@ -68,12 +68,12 @@ private fun FaceButtons(profile: GamepadProfile, modifier: Modifier) {
 }
 
 @Composable
-private fun Control(id: String, p: GamepadProfile, m: Modifier) {
+private fun Control(id: String, p: GamepadProfile, m: Modifier, analog: Boolean) {
     when (id) {
         "l1" -> PadBtn(m, p.l1, Pad.L1)
         "r1" -> PadBtn(m, p.r1, Pad.R1)
-        "l2" -> PadBtn(m, p.l2, Pad.L2)
-        "r2" -> PadBtn(m, p.r2, Pad.R2)
+        "l2" -> if (analog) AnalogTrigger(m, p.l2) { HidManager.padTrigger(false, it) } else PadBtn(m, p.l2, Pad.L2)
+        "r2" -> if (analog) AnalogTrigger(m, p.r2) { HidManager.padTrigger(true, it) } else PadBtn(m, p.r2, Pad.R2)
         "select" -> PadBtn(m, p.select, Pad.SELECT)
         "start" -> PadBtn(m, p.start, Pad.START)
         "home" -> PadBtn(m, p.home, Pad.MODE, shape = CircleShape)
@@ -96,6 +96,15 @@ fun GamepadScreen() {
     var draft by remember { mutableStateOf(saved) }
     val density = LocalDensity.current
     val pcMode by Settings.pcMode.collectAsState()
+    val analog by Settings.analogTriggers.collectAsState()
+    val steering by Settings.steering.collectAsState()
+    val steerAngle by Settings.steerAngle.collectAsState()
+    val layoutName by Settings.currentLayout.collectAsState()
+    val layoutNames by Settings.layoutNames.collectAsState()
+    var calibrate by remember { mutableStateOf(0) }
+    var layoutMenu by remember { mutableStateOf(false) }
+    var askName by remember { mutableStateOf(false) }
+    SteeringEffect(enabled = steering && !pcMode, maxDegrees = steerAngle, calibrateKey = calibrate)
     if (pcMode) {
         androidx.compose.foundation.layout.Column(
             Modifier.fillMaxSize().padding(24.dp),
@@ -126,7 +135,7 @@ fun GamepadScreen() {
                     .offset { IntOffset((p.cx * w - wPx / 2).roundToInt(), (p.cy * h - hPx / 2).roundToInt()) }
                     .then(sizeMod)
             ) {
-                Control(id, profile, Modifier.fillMaxSize())
+                Control(id, profile, Modifier.fillMaxSize(), analog)
                 if (editing) {
                     val sel = selected == id
                     Box(
@@ -150,12 +159,44 @@ fun GamepadScreen() {
         }
 
         if (!editing) {
-            TextButton(
-                onClick = { draft = saved; selected = null; editing = true },
-                modifier = Modifier.align(Alignment.BottomCenter),
+            Row(
+                Modifier.align(Alignment.BottomCenter),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Filled.Edit, null, Modifier.size(16.dp), tint = Color(0xFF8A97A6))
-                Text(" Editar botones", color = Color(0xFF8A97A6), style = MaterialTheme.typography.labelMedium)
+                val dim = Color(0xFF8A97A6)
+                Box {
+                    TextButton(onClick = { layoutMenu = true }) {
+                        Text("$layoutName ▾", color = dim, style = MaterialTheme.typography.labelMedium)
+                    }
+                    androidx.compose.material3.DropdownMenu(expanded = layoutMenu, onDismissRequest = { layoutMenu = false }) {
+                        for (n in layoutNames) {
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(if (n == layoutName) "✓ $n" else n) },
+                                onClick = { Settings.selectLayout(n); layoutMenu = false },
+                            )
+                        }
+                        androidx.compose.material3.HorizontalDivider()
+                        androidx.compose.material3.DropdownMenuItem(
+                            text = { Text("Nueva distribución (copia de esta)…") },
+                            onClick = { layoutMenu = false; askName = true },
+                        )
+                        if (layoutNames.size > 1) androidx.compose.material3.DropdownMenuItem(
+                            text = { Text("Borrar \"$layoutName\"") },
+                            onClick = { Settings.deleteLayout(layoutName); layoutMenu = false },
+                        )
+                    }
+                }
+                TextButton(onClick = { Settings.setSteering(!steering); calibrate++ }) {
+                    Text(if (steering) "Volante: sí" else "Volante: no", color = if (steering) Pressed else dim, style = MaterialTheme.typography.labelMedium)
+                }
+                if (steering) TextButton(onClick = { calibrate++ }) {
+                    Text("Centrar", color = dim, style = MaterialTheme.typography.labelMedium)
+                }
+                TextButton(onClick = { draft = saved; selected = null; editing = true }) {
+                    Icon(Icons.Filled.Edit, null, Modifier.size(16.dp), tint = dim)
+                    Text(" Editar", color = dim, style = MaterialTheme.typography.labelMedium)
+                }
             }
         } else {
             Surface(
@@ -181,5 +222,25 @@ fun GamepadScreen() {
                 }
             }
         }
+    }
+    if (askName) {
+        var name by remember { mutableStateOf("") }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { askName = false },
+            title = { Text("Nueva distribución") },
+            text = {
+                androidx.compose.material3.OutlinedTextField(
+                    value = name, onValueChange = { name = it.take(24) }, singleLine = true,
+                    label = { Text("Nombre (por ejemplo, el juego)") },
+                )
+            },
+            confirmButton = {
+                androidx.compose.material3.Button(onClick = {
+                    Settings.newLayout(name); askName = false
+                    draft = Settings.layout.value; selected = null; editing = true
+                }) { Text("Crear y editar") }
+            },
+            dismissButton = { TextButton(onClick = { askName = false }) { Text("Cancelar") } },
+        )
     }
 }

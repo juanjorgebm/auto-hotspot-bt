@@ -40,6 +40,10 @@ object Settings {
         if (prefs().contains("mode_$address")) prefs().getBoolean("mode_$address", false) else null
     fun rememberMode(address: String, pc: Boolean) { prefs().edit().putBoolean("mode_$address", pc).apply() }
 
+    private val _keyLayout = MutableStateFlow("us")
+    val keyLayout: StateFlow<String> = _keyLayout.asStateFlow()
+    fun setKeyLayout(l: String) { _keyLayout.value = l; prefs().edit().putString("key_layout", l).apply() }
+
     private val _layout = MutableStateFlow(DefaultLayout.positions)
     val layout: StateFlow<Map<String, CtlPos>> = _layout.asStateFlow()
 
@@ -48,9 +52,14 @@ object Settings {
         val p = prefs()
         _profile.value = Profiles.byId(p.getString("profile", null))
         _renameBt.value = p.getBoolean("rename_bt", false)
-        _layout.value = loadLayout(p.getString("layout", null))
+        loadLayouts()
         _vibrate.value = p.getBoolean("vibrate", true)
         _pcMode.value = p.getBoolean("pc_mode", false)
+        _keyLayout.value = p.getString("key_layout", "us") ?: "us"
+        _steering.value = p.getBoolean("steering", false)
+        _steerAngle.value = p.getInt("steer_angle", 35)
+        _analogTriggers.value = p.getBoolean("analog_triggers", true)
+        _airMouse.value = p.getBoolean("air_mouse", false)
         _vibrateLevel.value = p.getInt("vibrate_level", 2)
         Haptics.init(ctx)
     }
@@ -69,14 +78,90 @@ object Settings {
         get() = prefs().getString("original_bt_name", null)
         set(v) { prefs().edit().putString("original_bt_name", v).apply() }
 
-    fun setLayout(map: Map<String, CtlPos>) {
-        _layout.value = map
+    // ---------- Distribuciones del gamepad (varias, con nombre) ----------
+    private val _layoutNames = MutableStateFlow(listOf("Principal"))
+    val layoutNames: StateFlow<List<String>> = _layoutNames.asStateFlow()
+    private val _currentLayout = MutableStateFlow("Principal")
+    val currentLayout: StateFlow<String> = _currentLayout.asStateFlow()
+
+    private fun toJson(map: Map<String, CtlPos>): String {
         val o = JSONObject()
         for ((k, v) in map) o.put(k, JSONObject().put("x", v.cx.toDouble()).put("y", v.cy.toDouble()).put("s", v.size.toDouble()))
-        prefs().edit().putString("layout", o.toString()).apply()
+        return o.toString()
+    }
+
+    private fun loadLayouts() {
+        val p = prefs()
+        val namesJson = p.getString("layout_names", null)
+        if (namesJson == null) {
+            // Migración: la distribución única de versiones anteriores pasa a llamarse "Principal".
+            p.getString("layout", null)?.let { p.edit().putString("layout_Principal", it).apply() }
+            p.edit().putString("layout_names", org.json.JSONArray(listOf("Principal")).toString()).apply()
+        }
+        val arr = org.json.JSONArray(p.getString("layout_names", "[\"Principal\"]"))
+        val names = (0 until arr.length()).map { arr.getString(it) }.ifEmpty { listOf("Principal") }
+        _layoutNames.value = names
+        val cur = p.getString("layout_current", names[0])?.takeIf { it in names } ?: names[0]
+        _currentLayout.value = cur
+        _layout.value = loadLayout(p.getString("layout_$cur", null))
+    }
+
+    private fun saveNames(names: List<String>) {
+        _layoutNames.value = names
+        prefs().edit().putString("layout_names", org.json.JSONArray(names).toString()).apply()
+    }
+
+    fun setLayout(map: Map<String, CtlPos>) {
+        _layout.value = map
+        prefs().edit().putString("layout_${_currentLayout.value}", toJson(map)).apply()
+    }
+
+    fun selectLayout(name: String) {
+        if (name !in _layoutNames.value) return
+        _currentLayout.value = name
+        prefs().edit().putString("layout_current", name).apply()
+        _layout.value = loadLayout(prefs().getString("layout_$name", null))
+    }
+
+    /** Crea una distribución nueva copiando la actual y la deja seleccionada. */
+    fun newLayout(rawName: String) {
+        var name = rawName.trim().ifBlank { "Juego" }
+        var n = 2
+        val base = name
+        while (name in _layoutNames.value) name = "$base ${n++}"
+        prefs().edit().putString("layout_$name", toJson(_layout.value)).apply()
+        saveNames(_layoutNames.value + name)
+        selectLayout(name)
+    }
+
+    fun deleteLayout(name: String) {
+        val names = _layoutNames.value
+        if (names.size <= 1 || name !in names) return
+        prefs().edit().remove("layout_$name").apply()
+        val left = names - name
+        saveNames(left)
+        if (_currentLayout.value == name) selectLayout(left[0])
     }
 
     fun resetLayout() = setLayout(DefaultLayout.positions)
+
+    // ---------- Volante y gatillos ----------
+    private val _steering = MutableStateFlow(false)
+    val steering: StateFlow<Boolean> = _steering.asStateFlow()
+    fun setSteering(on: Boolean) { _steering.value = on; prefs().edit().putBoolean("steering", on).apply() }
+
+    private val _steerAngle = MutableStateFlow(35)
+    val steerAngle: StateFlow<Int> = _steerAngle.asStateFlow()
+    fun setSteerAngle(a: Int) { _steerAngle.value = a; prefs().edit().putInt("steer_angle", a).apply() }
+
+    private val _analogTriggers = MutableStateFlow(true)
+    val analogTriggers: StateFlow<Boolean> = _analogTriggers.asStateFlow()
+    fun setAnalogTriggers(on: Boolean) { _analogTriggers.value = on; prefs().edit().putBoolean("analog_triggers", on).apply() }
+
+    // ---------- Mouse aéreo ----------
+    private val _airMouse = MutableStateFlow(false)
+    val airMouse: StateFlow<Boolean> = _airMouse.asStateFlow()
+    fun setAirMouse(on: Boolean) { _airMouse.value = on; prefs().edit().putBoolean("air_mouse", on).apply() }
 
     private fun loadLayout(json: String?): Map<String, CtlPos> {
         val base = DefaultLayout.positions.toMutableMap()

@@ -192,6 +192,20 @@ fun SettingsScreen(ui: UpdateUi) {
             )
         }
 
+        Section("Teclado") {
+            val kl by Settings.keyLayout.collectAsState()
+            Text(
+                "Elige la misma distribución que tiene configurada el aparato que recibe (en Android: Ajustes › Teclado físico; en Windows: Idioma y región). Así salen bien la ñ, las tildes, ¿, ¡ y @.",
+                style = MaterialTheme.typography.bodySmall, color = Color(0xFF8A97A6),
+            )
+            for ((id, name) in com.controlbt.hid.KeyLayouts.names) {
+                Row(Modifier.fillMaxWidth().clickable { Settings.setKeyLayout(id) }, verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = kl == id, onClick = { Settings.setKeyLayout(id) })
+                    Text(name)
+                }
+            }
+        }
+
         Section("Vibración del gamepad") {
             val vib by Settings.vibrate.collectAsState()
             val lvl by Settings.vibrateLevel.collectAsState()
@@ -212,9 +226,30 @@ fun SettingsScreen(ui: UpdateUi) {
             }
         }
 
+        Section("Gatillos y volante") {
+            val analog by Settings.analogTriggers.collectAsState()
+            val angle by Settings.steerAngle.collectAsState()
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Gatillos L2/R2 progresivos")
+                    Text("Toca más abajo en el botón (o desliza el dedo hacia abajo) para apretar más fuerte.",
+                        style = MaterialTheme.typography.bodySmall, color = Color(0xFF8A97A6))
+                }
+                Switch(checked = analog, onCheckedChange = { Settings.setAnalogTriggers(it) })
+            }
+            Text("Volante: cuánto hay que girar el teléfono para doblar al máximo", style = MaterialTheme.typography.bodyMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for ((a, name) in listOf(20 to "Poco (20°)", 35 to "Medio (35°)", 50 to "Mucho (50°)")) {
+                    androidx.compose.material3.FilterChip(selected = angle == a, onClick = { Settings.setSteerAngle(a) }, label = { Text(name) })
+                }
+            }
+            Text("El volante se enciende en la pestaña Gamepad (abajo, \"Volante\") y mueve la palanca izquierda.",
+                style = MaterialTheme.typography.bodySmall, color = Color(0xFF8A97A6))
+        }
+
         Section("Botones del gamepad") {
-            Text("En la pestaña Gamepad toca \"Editar botones\" para moverlos y cambiarles el tamaño.", style = MaterialTheme.typography.bodyMedium)
-            OutlinedButton(onClick = { Settings.resetLayout() }) { Text("Volver a la posición de fábrica") }
+            Text("En la pestaña Gamepad toca \"Editar\" para moverlos y cambiarles el tamaño. Con el nombre de la distribución (abajo a la izquierda) puedes crear una para cada juego y cambiar entre ellas.", style = MaterialTheme.typography.bodyMedium)
+            OutlinedButton(onClick = { Settings.resetLayout() }) { Text("Volver la distribución actual a la de fábrica") }
         }
 
         Section("Actualizaciones") {

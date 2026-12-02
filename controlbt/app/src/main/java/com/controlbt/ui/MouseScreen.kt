@@ -18,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +32,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
+import com.controlbt.data.Settings
 import com.controlbt.hid.HidManager
 import com.controlbt.hid.KeyMap
 import kotlin.math.abs
@@ -112,6 +114,16 @@ fun MouseScreen() {
             HoldButton(Modifier.weight(2f).fillMaxHeight(), label = "Clic der.",
                 onDown = { HidManager.mouseButton(1, true) }, onUp = { HidManager.mouseButton(1, false) })
         }
+        val air by Settings.airMouse.collectAsState()
+        AirMouseEffect(air, speed / 1.6f)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Mouse aéreo", style = MaterialTheme.typography.labelLarge)
+                Text("Apunta con la parte de arriba del teléfono y gíralo para mover el puntero.",
+                    style = MaterialTheme.typography.bodySmall, color = Color(0xFF8A97A6))
+            }
+            androidx.compose.material3.Switch(checked = air, onCheckedChange = { Settings.setAirMouse(it) })
+        }
         QuickTyping()
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Velocidad", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(end = 8.dp))
@@ -147,4 +159,5 @@ private fun QuickTyping() {
             HoldButton(h.weight(1f), label = label, fontSize = 13, onDown = { HidManager.keyTap(0, key) })
         }
     }
+    ShortcutGrid(shortcuts.filter { it.first in setOf("Copiar", "Pegar", "Alt+Tab", "Win", "Deshacer", "Todo") }, perRow = 6, height = 40.dp)
 }

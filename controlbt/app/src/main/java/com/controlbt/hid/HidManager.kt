@@ -368,10 +368,13 @@ object HidManager {
         pause(8)
     }
 
-    fun typeText(text: String) {
+    fun typeText(text: String, extraMod: Int = 0) {
+        var first = true
         for (ch in text) {
-            val (mod, key) = KeyMap.forChar(ch) ?: continue
-            keyTap(mod, key)
+            for ((mod, key) in KeyLayouts.taps(ch, Settings.keyLayout.value)) {
+                keyTap(mod or (if (first) extraMod else 0), key)
+            }
+            first = false
         }
     }
 
@@ -457,13 +460,32 @@ object HidManager {
     /** dir: 0 arriba, 2 derecha, 4 abajo, 6 izquierda (impares = diagonales), 8 = suelta. */
     fun padHat(dir: Int) = queuePad { padHat = dir }
 
+    /** Si el volante (giroscopio) está activo, manda en el eje X de la palanca izquierda. */
+    @Volatile private var steer: Float? = null
+
     fun padStick(right: Boolean, x: Float, y: Float) = queuePad {
         val o = if (right) 2 else 0
-        axes[o] = (x * 127).roundToInt().coerceIn(-127, 127)
+        val sx = if (!right) steer ?: x else x
+        axes[o] = (sx * 127).roundToInt().coerceIn(-127, 127)
         axes[o + 1] = (y * 127).roundToInt().coerceIn(-127, 127)
     }
 
+    /** Volante: value entre -1 (izquierda) y 1 (derecha); null lo apaga. */
+    fun padSteer(value: Float?) = queuePad {
+        steer = value
+        axes[0] = ((value ?: 0f) * 127).roundToInt().coerceIn(-127, 127)
+    }
+
+    /** Gatillo analógico L2/R2: value entre 0 y 1. */
+    fun padTrigger(right: Boolean, value: Float) = queuePad {
+        val i = if (right) 1 else 0
+        triggers[i] = (value * 255).roundToInt().coerceIn(0, 255)
+        val bit = 1 shl (if (right) Pad.R2 else Pad.L2)
+        padButtons = if (value > 0.35f) padButtons or bit else padButtons and bit.inv()
+    }
+
     fun padReset() = queuePad {
+        steer = null
         padButtons = 0; padHat = 8; axes.fill(0); triggers.fill(0)
     }
 
