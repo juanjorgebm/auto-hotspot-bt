@@ -21,6 +21,15 @@ object Settings {
     private val _renameBt = MutableStateFlow(false)
     val renameBt: StateFlow<Boolean> = _renameBt.asStateFlow()
 
+    private val _vibrate = MutableStateFlow(true)
+    val vibrate: StateFlow<Boolean> = _vibrate.asStateFlow()
+
+    private val _vibrateLevel = MutableStateFlow(2)
+    val vibrateLevel: StateFlow<Int> = _vibrateLevel.asStateFlow()
+
+    fun setVibrate(on: Boolean) { _vibrate.value = on; prefs().edit().putBoolean("vibrate", on).apply() }
+    fun setVibrateLevel(l: Int) { _vibrateLevel.value = l; prefs().edit().putInt("vibrate_level", l).apply() }
+
     private val _layout = MutableStateFlow(DefaultLayout.positions)
     val layout: StateFlow<Map<String, CtlPos>> = _layout.asStateFlow()
 
@@ -30,6 +39,9 @@ object Settings {
         _profile.value = Profiles.byId(p.getString("profile", null))
         _renameBt.value = p.getBoolean("rename_bt", false)
         _layout.value = loadLayout(p.getString("layout", null))
+        _vibrate.value = p.getBoolean("vibrate", true)
+        _vibrateLevel.value = p.getInt("vibrate_level", 2)
+        Haptics.init(ctx)
     }
 
     fun setProfile(id: String) {

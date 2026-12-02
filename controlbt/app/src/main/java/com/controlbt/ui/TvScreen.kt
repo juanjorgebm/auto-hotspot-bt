@@ -111,6 +111,25 @@ fun TvScreen() {
             RowScopeButton(Modifier.weight(1f), "Canal −", null, Consumer.CHANNEL_DOWN)
             RowScopeButton(Modifier.weight(1f), "Canal +", null, Consumer.CHANNEL_UP)
         }
+        Text("Números", style = MaterialTheme.typography.titleSmall, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
+        fun digit(n: Int) = if (n == 0) 0x27 else 0x1E + n - 1
+        val keypad = listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("⌫", "0", "OK"))
+        for (row in keypad) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                for (k in row) {
+                    val code = when (k) {
+                        "⌫" -> KeyMap.BACKSPACE
+                        "OK" -> KeyMap.ENTER
+                        else -> digit(k.toInt())
+                    }
+                    HoldButton(
+                        Modifier.weight(1f).height(60.dp), label = k, fontSize = 22,
+                        color = if (k == "⌫" || k == "OK") Color(0xFF2E3A47) else Idle,
+                        onDown = { HidManager.keyDown(code) }, onUp = { HidManager.keyUp() },
+                    )
+                }
+            }
+        }
         Text(
             "Mantén apretada una flecha para avanzar rápido.",
             style = MaterialTheme.typography.bodySmall, color = Color(0xFF8A97A6),

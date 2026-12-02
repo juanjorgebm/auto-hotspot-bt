@@ -49,7 +49,7 @@ import kotlin.math.roundToInt
 @Composable
 private fun PadBtn(modifier: Modifier, label: String, button: Int, color: Color = Idle, shape: Shape = RoundedCornerShape(14.dp)) =
     HoldButton(
-        modifier, label = label, color = color, shape = shape,
+        modifier, label = label, color = color, shape = shape, vibrate = true,
         onDown = { HidManager.padButton(button, true) },
         onUp = { HidManager.padButton(button, false) },
     )
@@ -79,9 +79,9 @@ private fun Control(id: String, p: GamepadProfile, m: Modifier) {
         "home" -> PadBtn(m, p.home, Pad.MODE, shape = CircleShape)
         "l3" -> PadBtn(m, p.l3, Pad.L3)
         "r3" -> PadBtn(m, p.r3, Pad.R3)
-        "lstick" -> Joystick(m) { x, y -> HidManager.padStick(false, x, y) }
-        "rstick" -> Joystick(m) { x, y -> HidManager.padStick(true, x, y) }
-        "dpad" -> DPad(m) { HidManager.padHat(it) }
+        "lstick" -> Joystick(m, vibrate = true) { x, y -> HidManager.padStick(false, x, y) }
+        "rstick" -> Joystick(m, vibrate = true) { x, y -> HidManager.padStick(true, x, y) }
+        "dpad" -> DPad(m, vibrate = true) { HidManager.padHat(it) }
         "face" -> FaceButtons(p, m)
     }
 }

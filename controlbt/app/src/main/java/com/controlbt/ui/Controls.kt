@@ -35,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.controlbt.data.Haptics
 import kotlin.math.atan2
 import kotlin.math.hypot
 import kotlin.math.min
@@ -52,6 +53,7 @@ fun HoldButton(
     shape: Shape = RoundedCornerShape(16.dp),
     color: Color = Idle,
     fontSize: Int = 16,
+    vibrate: Boolean = false,
     onDown: () -> Unit,
     onUp: () -> Unit = {},
 ) {
@@ -67,13 +69,14 @@ fun HoldButton(
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false).consume()
                     pressed = true
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    if (vibrate) Haptics.tap() else haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     down()
                     do {
                         val ev = awaitPointerEvent()
                         ev.changes.forEach { it.consume() }
                     } while (ev.changes.any { it.pressed })
                     pressed = false
+                    if (vibrate) Haptics.tap(strong = false)
                     up()
                 }
             },
@@ -95,7 +98,7 @@ fun HoldButton(
 
 /** Palanca analógica: entrega x, y entre -1 y 1 (y positivo = abajo). */
 @Composable
-fun Joystick(modifier: Modifier, onMove: (Float, Float) -> Unit) {
+fun Joystick(modifier: Modifier, vibrate: Boolean = false, onMove: (Float, Float) -> Unit) {
     var knob by remember { mutableStateOf(Offset.Zero) }
     val move by rememberUpdatedState(onMove)
     Box(
@@ -116,6 +119,7 @@ fun Joystick(modifier: Modifier, onMove: (Float, Float) -> Unit) {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     down.consume()
                     val id = down.id
+                    if (vibrate) Haptics.tap(strong = false)
                     apply(down.position)
                     while (true) {
                         val ev = awaitPointerEvent()
@@ -142,7 +146,7 @@ fun Joystick(modifier: Modifier, onMove: (Float, Float) -> Unit) {
  * Cruceta de 8 direcciones. Entrega 0 arriba, 1 arriba-derecha, 2 derecha … 7 arriba-izquierda, 8 suelta.
  */
 @Composable
-fun DPad(modifier: Modifier, diagonals: Boolean = true, onDir: (Int) -> Unit) {
+fun DPad(modifier: Modifier, diagonals: Boolean = true, vibrate: Boolean = false, onDir: (Int) -> Unit) {
     var dir by remember { mutableIntStateOf(8) }
     val emit by rememberUpdatedState(onDir)
     val haptic = LocalHapticFeedback.current
@@ -163,7 +167,7 @@ fun DPad(modifier: Modifier, diagonals: Boolean = true, onDir: (Int) -> Unit) {
                 fun set(n: Int) {
                     if (n != dir) {
                         dir = n
-                        if (n != 8) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        if (n != 8) { if (vibrate) Haptics.tap() else haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
                         emit(n)
                     }
                 }

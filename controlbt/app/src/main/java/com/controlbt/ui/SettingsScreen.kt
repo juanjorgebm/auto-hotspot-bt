@@ -168,6 +168,26 @@ fun SettingsScreen(ui: UpdateUi) {
             )
         }
 
+        Section("Vibración del gamepad") {
+            val vib by Settings.vibrate.collectAsState()
+            val lvl by Settings.vibrateLevel.collectAsState()
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Vibrar al tocar los botones", Modifier.weight(1f))
+                Switch(checked = vib, onCheckedChange = { Settings.setVibrate(it) })
+            }
+            if (vib) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for ((n, name) in listOf(1 to "Suave", 2 to "Media", 3 to "Fuerte")) {
+                        androidx.compose.material3.FilterChip(
+                            selected = lvl == n,
+                            onClick = { Settings.setVibrateLevel(n); com.controlbt.data.Haptics.tap() },
+                            label = { Text(name) },
+                        )
+                    }
+                }
+            }
+        }
+
         Section("Botones del gamepad") {
             Text("En la pestaña Gamepad toca \"Editar botones\" para moverlos y cambiarles el tamaño.", style = MaterialTheme.typography.bodyMedium)
             OutlinedButton(onClick = { Settings.resetLayout() }) { Text("Volver a la posición de fábrica") }
