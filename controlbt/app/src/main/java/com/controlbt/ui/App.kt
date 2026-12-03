@@ -28,11 +28,9 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Mouse
 import androidx.compose.material.icons.filled.SettingsRemote
-import androidx.compose.material.icons.filled.SignalCellular0Bar
-import androidx.compose.material.icons.filled.SignalCellular1Bar
-import androidx.compose.material.icons.filled.SignalCellular2Bar
-import androidx.compose.material.icons.filled.SignalCellular3Bar
-import androidx.compose.material.icons.filled.SignalCellular4Bar
+import androidx.compose.material.icons.filled.SignalCellularAlt
+import androidx.compose.material.icons.filled.SignalCellularAlt1Bar
+import androidx.compose.material.icons.filled.SignalCellularAlt2Bar
 import androidx.compose.material.icons.filled.SignalCellularOff
 import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material.icons.filled.Tune
@@ -355,11 +353,10 @@ private fun sortBySignal(list: List<BtDevice>, rssi: Map<String, Int>, connected
 private fun SignalIcon(rssi: Int?) {
     val (icon, color) = when {
         rssi == null -> Icons.Filled.SignalCellularOff to Color(0xFF5D6B7A)
-        rssi >= -60 -> Icons.Filled.SignalCellular4Bar to Color(0xFF4CAF50)
-        rssi >= -70 -> Icons.Filled.SignalCellular3Bar to Color(0xFF8BC34A)
-        rssi >= -80 -> Icons.Filled.SignalCellular2Bar to Color(0xFFFFB300)
-        rssi >= -90 -> Icons.Filled.SignalCellular1Bar to Color(0xFFFF7043)
-        else -> Icons.Filled.SignalCellular0Bar to Color(0xFFE57373)
+        rssi >= -65 -> Icons.Filled.SignalCellularAlt to Color(0xFF4CAF50)
+        rssi >= -78 -> Icons.Filled.SignalCellularAlt2Bar to Color(0xFFFFB300)
+        rssi >= -88 -> Icons.Filled.SignalCellularAlt1Bar to Color(0xFFFF7043)
+        else -> Icons.Filled.SignalCellularAlt1Bar to Color(0xFFE57373)
     }
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Icon(icon, contentDescription = "Señal", tint = color, modifier = Modifier.size(22.dp))
