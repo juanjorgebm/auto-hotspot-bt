@@ -24,6 +24,22 @@ class MainActivity : ComponentActivity() {
 
     val permissionsGranted = mutableStateOf(false)
 
+    /** Pestaña que se pidió abrir (por ejemplo desde el widget). */
+    val requestedTab = mutableStateOf<Int?>(null)
+
+    private fun handleIntent(intent: Intent?) {
+        val address = intent?.getStringExtra(com.controlbt.widget.RecentWidget.EXTRA_ADDRESS) ?: return
+        intent.removeExtra(com.controlbt.widget.RecentWidget.EXTRA_ADDRESS)
+        requestedTab.value = Settings.tabFor(address) ?: if (Settings.modeFor(address) == true) 2 else 0
+        if (permissionsGranted.value) HidManager.connectWhenReady(address)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIntent(intent)
+    }
+
     private val permLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         checkPermissions()
     }
@@ -85,6 +101,7 @@ class MainActivity : ComponentActivity() {
         )
         checkPermissions()
         if (!permissionsGranted.value) requestPermissions()
+        handleIntent(intent)
         setContent {
             MaterialTheme(
                 colorScheme = darkColorScheme(

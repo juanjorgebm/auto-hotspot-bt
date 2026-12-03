@@ -44,6 +44,31 @@ object Settings {
     val keyLayout: StateFlow<String> = _keyLayout.asStateFlow()
     fun setKeyLayout(l: String) { _keyLayout.value = l; prefs().edit().putString("key_layout", l).apply() }
 
+    // ---------- Historial de aparatos (para el widget) ----------
+    data class Recent(val address: String, val name: String, val time: Long)
+
+    fun recents(context: Context? = null): List<Recent> {
+        val p = (context ?: ctx).getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        return try {
+            val arr = org.json.JSONArray(p.getString("recents", "[]"))
+            (0 until arr.length()).map {
+                val o = arr.getJSONObject(it)
+                Recent(o.getString("a"), o.optString("n", o.getString("a")), o.optLong("t", 0))
+            }
+        } catch (_: Exception) { emptyList() }
+    }
+
+    fun addRecent(address: String, name: String) {
+        val list = listOf(Recent(address, name, System.currentTimeMillis())) + recents().filter { it.address != address }
+        val arr = org.json.JSONArray()
+        list.take(20).forEach { arr.put(JSONObject().put("a", it.address).put("n", it.name).put("t", it.time)) }
+        prefs().edit().putString("recents", arr.toString()).apply()
+    }
+
+    /** Última pestaña usada con cada aparato (0 TV, 1 Teclado, 2 Mouse, 3 Gamepad). */
+    fun tabFor(address: String): Int? = if (prefs().contains("tab_$address")) prefs().getInt("tab_$address", 0) else null
+    fun rememberTab(address: String, tab: Int) { if (tab in 0..3) prefs().edit().putInt("tab_$address", tab).apply() }
+
     private val _layout = MutableStateFlow(DefaultLayout.positions)
     val layout: StateFlow<Map<String, CtlPos>> = _layout.asStateFlow()
 

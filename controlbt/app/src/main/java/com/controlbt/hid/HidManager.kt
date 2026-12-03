@@ -162,11 +162,14 @@ object HidManager {
                     host = device
                     saveLast(device.address)
                     Settings.rememberMode(device.address, Settings.pcMode.value)
+                    Settings.addRecent(device.address, device.safeName())
                     update { it.copy(connected = device.toBt(), connecting = null, message = null) }
+                    appContext?.let { com.controlbt.widget.RecentWidget.refresh(it) }
                 }
                 BluetoothProfile.STATE_CONNECTING -> update { it.copy(connecting = device.safeName()) }
                 BluetoothProfile.STATE_DISCONNECTED -> {
                     if (host?.address == device.address) host = null
+                    appContext?.let { com.controlbt.widget.RecentWidget.refresh(it) }
                     update {
                         it.copy(
                             connected = if (it.connected?.address == device.address) null else it.connected,
@@ -259,6 +262,12 @@ object HidManager {
     private fun doConnect(dev: BluetoothDevice) {
         val h = hid ?: return
         if (!h.connect(dev)) update { it.copy(connecting = null, message = "No se pudo conectar con ${dev.safeName()}. Revisa que esté encendido y cerca.") }
+    }
+
+    /** Conecta en cuanto el modo control esté listo (por ejemplo, al abrir la app desde el widget). */
+    fun connectWhenReady(address: String) {
+        if (_state.value.registered && hid != null) connect(address)
+        else connectAfterRegister = address
     }
 
     fun disconnect() {

@@ -87,6 +87,12 @@ fun App(activity: MainActivity) {
     LaunchedEffect(Unit) { updates.check(scope, silent = true) }
     UpdateDialog(updates)
 
+    // Abrir la pestaña pedida (desde el widget) y recordar la pestaña usada con cada aparato.
+    val requested by activity.requestedTab
+    LaunchedEffect(requested) {
+        requested?.let { tab = it; showDevices = false; activity.requestedTab.value = null }
+    }
+
     LaunchedEffect(tab, showDevices) { activity.setLandscape(tab == 3 && !showDevices) }
     // La primera vez sin dispositivo conectado, abrimos la pantalla de conexión.
     LaunchedEffect(state.registered) {
@@ -104,7 +110,7 @@ fun App(activity: MainActivity) {
                 !state.bluetoothOn -> Centered("Enciende el Bluetooth del teléfono.", "Encender Bluetooth") { activity.requestEnableBluetooth() }
                 showDevices -> DevicesScreen(activity, state, onClose = { showDevices = false })
                 else -> {
-                    TopBar(state, tab, onTab = { tab = it }, onDevices = { showDevices = true })
+                    TopBar(state, tab, onTab = { t -> tab = t; state.connected?.let { com.controlbt.data.Settings.rememberTab(it.address, t) } }, onDevices = { showDevices = true })
                     Box(Modifier.weight(1f)) {
                         when (tab) {
                             0 -> TvScreen()

@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Control BT</string>
+    <string name="widget_desc">Últimos aparatos a los que se conectó el control</string>
 </resources>
