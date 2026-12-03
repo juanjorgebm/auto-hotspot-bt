@@ -48,6 +48,10 @@ object HidManager {
     private val _found = MutableStateFlow<List<BtDevice>>(emptyList())
     val found: StateFlow<List<BtDevice>> = _found.asStateFlow()
 
+    /** Intensidad de señal (dBm) de los dispositivos vistos en la última búsqueda. */
+    private val _rssi = MutableStateFlow<Map<String, Int>>(emptyMap())
+    val rssi: StateFlow<Map<String, Int>> = _rssi.asStateFlow()
+
     private val _scanning = MutableStateFlow(false)
     val scanning: StateFlow<Boolean> = _scanning.asStateFlow()
 
@@ -274,6 +278,7 @@ object HidManager {
     fun startScan() {
         val a = adapter ?: return
         _found.value = emptyList()
+        _rssi.value = emptyMap()
         if (a.isDiscovering) a.cancelDiscovery()
         _scanning.value = a.startDiscovery()
     }
@@ -295,6 +300,8 @@ object HidManager {
                 BluetoothAdapter.ACTION_DISCOVERY_FINISHED -> _scanning.value = false
                 BluetoothDevice.ACTION_FOUND -> {
                     val dev = intent.device() ?: return
+                    val rssi = intent.getShortExtra(BluetoothDevice.EXTRA_RSSI, Short.MIN_VALUE).toInt()
+                    if (rssi != Short.MIN_VALUE.toInt()) _rssi.value = _rssi.value + (dev.address to rssi)
                     if (dev.name.isNullOrBlank()) return
                     val major = dev.bluetoothClass?.majorDeviceClass
                     // Ocultamos audífonos, relojes y periféricos: buscamos TVs, teléfonos, PCs…

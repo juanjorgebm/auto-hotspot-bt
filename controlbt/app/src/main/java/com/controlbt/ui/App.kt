@@ -28,6 +28,12 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Mouse
 import androidx.compose.material.icons.filled.SettingsRemote
+import androidx.compose.material.icons.filled.SignalCellular0Bar
+import androidx.compose.material.icons.filled.SignalCellular1Bar
+import androidx.compose.material.icons.filled.SignalCellular2Bar
+import androidx.compose.material.icons.filled.SignalCellular3Bar
+import androidx.compose.material.icons.filled.SignalCellular4Bar
+import androidx.compose.material.icons.filled.SignalCellularOff
 import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Button
@@ -179,8 +185,15 @@ private fun TopBar(state: HidState, tab: Int, onTab: (Int) -> Unit, onDevices: (
 private fun DevicesScreen(activity: MainActivity, state: HidState, onClose: () -> Unit) {
     val found by HidManager.found.collectAsState()
     val scanning by HidManager.scanning.collectAsState()
-    var bonded by remember { mutableStateOf(HidManager.bondedDevices()) }
-    LaunchedEffect(state.connected, scanning) { bonded = HidManager.bondedDevices() }
+    val rssi by HidManager.rssi.collectAsState()
+    var bondedRaw by remember { mutableStateOf(HidManager.bondedDevices()) }
+    LaunchedEffect(state.connected, scanning) { bondedRaw = HidManager.bondedDevices() }
+    val bonded = sortBySignal(bondedRaw, rssi, state.connected?.address)
+    // Al abrir esta pantalla buscamos para medir la señal de cada dispositivo.
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        HidManager.startScan()
+        onDispose { HidManager.stopScan() }
+    }
     // Se cierra sola solo cuando se conecta a un dispositivo distinto del que había al abrirla.
     val initial = remember { state.connected?.address }
     LaunchedEffect(state.connected) {
@@ -229,9 +242,13 @@ private fun DevicesScreen(activity: MainActivity, state: HidState, onClose: () -
                 }
                 Spacer(Modifier.height(8.dp))
                 Text("Dispositivos emparejados (toca para conectar)", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    "Ordenados por señal. Algunos aparatos (como muchas TV) solo muestran su señal cuando están en modo de vincular; los demás aparecen con —.",
+                    style = MaterialTheme.typography.bodySmall, color = Color(0xFF8A97A6),
+                )
             }
             if (bonded.isEmpty()) item { Text("Ninguno todavía.", color = Color(0xFF8A97A6)) }
-            items(bonded, key = { "b" + it.address }) { d -> DeviceRow(d, state) }
+            items(bonded, key = { "b" + it.address }) { d -> DeviceRow(d, state, rssi[d.address]) }
             item {
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -239,18 +256,18 @@ private fun DevicesScreen(activity: MainActivity, state: HidState, onClose: () -
                     if (scanning) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                 }
             }
-            val newOnes = found.filter { f -> bonded.none { it.address == f.address } }
+            val newOnes = sortBySignal(found.filter { f -> bonded.none { it.address == f.address } }, rssi, null)
             if (newOnes.isEmpty()) item {
                 Text(if (scanning) "Buscando…" else "Toca \"Buscar\" para ver dispositivos cercanos.", color = Color(0xFF8A97A6))
             }
-            items(newOnes, key = { "f" + it.address }) { d -> DeviceRow(d, state) }
+            items(newOnes, key = { "f" + it.address }) { d -> DeviceRow(d, state, rssi[d.address]) }
             item { Spacer(Modifier.height(24.dp)) }
         }
     }
 }
 
 @Composable
-private fun DeviceRow(d: BtDevice, state: HidState) {
+private fun DeviceRow(d: BtDevice, state: HidState, rssi: Int?) {
     val isConnected = state.connected?.address == d.address
     Surface(
         color = if (isConnected) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surfaceVariant,
@@ -258,6 +275,8 @@ private fun DeviceRow(d: BtDevice, state: HidState) {
         modifier = Modifier.fillMaxWidth().clickable { HidManager.connect(d.address) },
     ) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            SignalIcon(rssi)
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(d.name, fontWeight = FontWeight.SemiBold)
                 Text(
@@ -279,7 +298,14 @@ private fun DeviceRow(d: BtDevice, state: HidState) {
 @Composable
 private fun DeviceMenu(expanded: Boolean, state: HidState, onDismiss: () -> Unit, onMore: () -> Unit) {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
-        val devices = remember(expanded, state.connected) { HidManager.bondedDevices() }
+        val rssi by HidManager.rssi.collectAsState()
+        // Mientras el menú está abierto, buscamos para medir la señal.
+        androidx.compose.runtime.DisposableEffect(Unit) {
+            HidManager.startScan()
+            onDispose { HidManager.stopScan() }
+        }
+        val raw = remember(expanded, state.connected) { HidManager.bondedDevices() }
+        val devices = sortBySignal(raw, rssi, state.connected?.address)
         Text(
             "Usar el control con:", style = MaterialTheme.typography.labelMedium, color = Color(0xFF8A97A6),
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
@@ -305,6 +331,7 @@ private fun DeviceMenu(expanded: Boolean, state: HidState, onDismiss: () -> Unit
                     if (isConn) Icon(Icons.Filled.Check, null, tint = Color(0xFF4CAF50))
                     else Icon(Icons.Filled.Bluetooth, null, tint = Color(0xFF8A97A6))
                 },
+                trailingIcon = { SignalIcon(rssi[d.address]) },
                 onClick = { if (!isConn) HidManager.connect(d.address); onDismiss() },
             )
         }
@@ -313,5 +340,29 @@ private fun DeviceMenu(expanded: Boolean, state: HidState, onDismiss: () -> Unit
             DropdownMenuItem(text = { Text("Desconectar de ${state.connected.name}") }, onClick = { HidManager.disconnect(); onDismiss() })
         }
         DropdownMenuItem(text = { Text("Emparejar uno nuevo / más opciones…") }, onClick = onMore)
+    }
+}
+
+/** Ordena: conectado primero, luego por señal (más fuerte arriba), los que no tienen señal al final. */
+private fun sortBySignal(list: List<BtDevice>, rssi: Map<String, Int>, connected: String?): List<BtDevice> =
+    list.sortedWith(
+        compareByDescending<BtDevice> { it.address == connected }
+            .thenByDescending { rssi[it.address] ?: Int.MIN_VALUE }
+            .thenBy { it.name.lowercase() }
+    )
+
+@Composable
+private fun SignalIcon(rssi: Int?) {
+    val (icon, color) = when {
+        rssi == null -> Icons.Filled.SignalCellularOff to Color(0xFF5D6B7A)
+        rssi >= -60 -> Icons.Filled.SignalCellular4Bar to Color(0xFF4CAF50)
+        rssi >= -70 -> Icons.Filled.SignalCellular3Bar to Color(0xFF8BC34A)
+        rssi >= -80 -> Icons.Filled.SignalCellular2Bar to Color(0xFFFFB300)
+        rssi >= -90 -> Icons.Filled.SignalCellular1Bar to Color(0xFFFF7043)
+        else -> Icons.Filled.SignalCellular0Bar to Color(0xFFE57373)
+    }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(icon, contentDescription = "Señal", tint = color, modifier = Modifier.size(22.dp))
+        Text(if (rssi == null) "—" else "$rssi dBm", style = MaterialTheme.typography.labelSmall, color = Color(0xFF8A97A6))
     }
 }
