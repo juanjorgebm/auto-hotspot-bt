@@ -69,7 +69,7 @@ fun TvScreen() {
         val pad = 260.dp
         val btn = 82.dp
         Box(Modifier.size(pad)) {
-            HoldButton(Modifier.size(pad).align(Alignment.Center), shape = CircleShape, color = Color(0xFF1A2129), onDown = {})
+            HoldButton(Modifier.size(pad).align(Alignment.Center), shape = CircleShape, color = Color(0xFF1A2129), vibrate = false, onDown = {})
             fun arrow(key: Int) = Pair({ HidManager.keyDown(key) }, { HidManager.keyUp() })
             val items = listOf(
                 Triple(Alignment.TopCenter, Icons.Filled.KeyboardArrowUp, KeyMap.UP),

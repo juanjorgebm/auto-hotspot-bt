@@ -73,7 +73,7 @@ fun MouseScreen() {
                                 ev.changes.forEach { it.consume() }
                             }
                             val elapsed = end - start
-                            if (moved < 24f && elapsed < 300) HidManager.mouseClick(if (maxFingers >= 2) 1 else 0)
+                            if (moved < 24f && elapsed < 300) { com.controlbt.data.Haptics.tap(); HidManager.mouseClick(if (maxFingers >= 2) 1 else 0) }
                         }
                     },
                 contentAlignment = Alignment.Center,

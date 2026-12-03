@@ -54,7 +54,7 @@ fun HoldButton(
     shape: Shape = RoundedCornerShape(16.dp),
     color: Color = Idle,
     fontSize: Int = 16,
-    vibrate: Boolean = false,
+    vibrate: Boolean = true,
     onDown: () -> Unit,
     onUp: () -> Unit = {},
 ) {
@@ -162,7 +162,7 @@ fun Joystick(modifier: Modifier, vibrate: Boolean = false, onMove: (Float, Float
  * Cruceta de 8 direcciones. Entrega 0 arriba, 1 arriba-derecha, 2 derecha … 7 arriba-izquierda, 8 suelta.
  */
 @Composable
-fun DPad(modifier: Modifier, diagonals: Boolean = true, vibrate: Boolean = false, onDir: (Int) -> Unit) {
+fun DPad(modifier: Modifier, diagonals: Boolean = true, vibrate: Boolean = true, onDir: (Int) -> Unit) {
     var dir by remember { mutableIntStateOf(8) }
     val emit by rememberUpdatedState(onDir)
     val haptic = LocalHapticFeedback.current

@@ -206,11 +206,11 @@ fun SettingsScreen(ui: UpdateUi) {
             }
         }
 
-        Section("Vibración del gamepad") {
+        Section("Vibración") {
             val vib by Settings.vibrate.collectAsState()
             val lvl by Settings.vibrateLevel.collectAsState()
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Vibrar al tocar los botones", Modifier.weight(1f))
+                Text("Vibrar al tocar los botones (control de TV, teclado, mouse y gamepad)", Modifier.weight(1f))
                 Switch(checked = vib, onCheckedChange = { Settings.setVibrate(it) })
             }
             if (vib) {
